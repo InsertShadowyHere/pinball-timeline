@@ -1,0 +1,425 @@
+<head>
+    <title>Pinball Timeline</title>
+    <style>
+        body {
+            margin: 0;
+            background: #15171c;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .timeline-container {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: max-content;
+            overflow: visible;
+            padding: 40px 0;
+        }
+
+        /* Firefox */
+        html {
+            scrollbar-width: thin;
+            scrollbar-color: #666 #15171c;
+        }
+
+        /* Chrome, Edge, Safari */
+        ::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #15171c;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #666;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #ffce65;
+        }
+
+        .timeline {
+            position: relative;
+            height: 4px;
+            margin: 0 50px;
+            background: #777;
+
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .node {
+            position: relative;
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            flex-shrink: 0;
+            border-radius: 50%;
+            border: 2px solid #ffce65;
+            background: #15171c;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .node:hover,
+        .node.active {
+            background: #ffce65;
+            transform: scale(1.3);
+            box-shadow: 0 0 12px #ffce65;
+        }
+
+        .node span {
+            position: absolute;
+            top: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            white-space: nowrap;
+        }
+
+        .sources {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 8px 14px;
+            background: #25272c;
+            color: white;
+            border: 1px solid #666;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .sources:hover {
+            background: #444;
+        }
+
+        #eventPopup {
+            width: 600px;
+            max-width: 80vw;
+            max-height: 80vh;
+            padding: 30px;
+            background: #25272c;
+            color: white;
+            border: 1px solid #666;
+            border-radius: 12px;
+        }
+
+        #eventPopup::backdrop {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+        }
+
+        #eventImage {
+            width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+
+        .close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        #sourcesPopup {
+            width: 700px;
+            max-width: 80vw;
+            max-height: 80vh;
+            padding: 30px;
+            background: #25272c;
+            color: white;
+            border: 1px solid #666;
+            border-radius: 12px;
+            overflow-y: auto;
+        }
+
+        #sourcesPopup::backdrop {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+        }
+
+        #sourcesPopup a {
+            color: #ffce65;
+            text-decoration: none;
+        }
+
+        #sourcesPopup a:hover {
+            text-decoration: underline;
+        }
+
+        #sourcesPopup li {
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+
+        #sourcesPopup h3 {
+            border-bottom: 1px solid #666;
+            padding-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="timeline-container">
+        <div class="timeline"></div>
+    </div>
+
+    <button class="sources" onclick="showSources()">
+        Sources
+    </button>
+    
+    <dialog id="eventPopup">
+        <button class="close" onclick="closeEvent()">×</button>
+
+        <h2 id="eventTitle"></h2>   
+        <img id="eventImage" alt="">
+        <p id="eventDescription"></p>
+    </dialog>
+
+    <dialog id="sourcesPopup">
+        <button class="close" onclick="closeSources()">×</button>
+        <h2>Sources</h2>
+        <div id="sourcesContent"></div>
+    </dialog>
+    <script>
+        const sources = `
+            <ul>
+                <li><a href="https://artsandculture.google.com/story/nwWRhPEYG8fuKg" target="_blank">Pinball in America</a></li>
+                <li><a href="https://patents.google.com/patent/US115357A/en" target="_blank">Montague Redgrave's Bagatelle Patent (1871)</a></li>
+                <li><a href="https://pinballarchive.com/history" target="_blank">Pinball History Timeline</a></li>
+                <li><a href="https://www.ipdb.org/" target="_blank">Internet Pinball Database</a></li>
+                <li><a href="https://evolutionpinball.com/pinball-machines" target="_blank">Evolution Pinball</a></li>
+                <li><a href="https://www.worldradiohistory.com/Archive-All-Music/Billboard/40s/1942/Billboard%201942-08-29.pdf#page=81" target="_blank">Billboard Magazine, August 29, 1942</a></li>
+                <li><a href="https://www.pinrepair.com/em/index1.htm" target="_blank">Electromechanical Pinball Repair Guide</a></li>
+                <li><a href="https://www.allaboutcircuits.com/textbook/digital/chpt-6/relay-logic/" target="_blank">Relay Logic</a></li>
+                <li><a href="https://www.intel.com/content/www/us/en/history/museum-story-of-intel-4004.html" target="_blank">The Story of the Intel 4004</a></li>
+                <li><a href="https://archive.computerhistory.org/resources/access/text/2013/04/102723173-05-01-acc.pdf#page=157" target="_blank">Dataquest Semiconductor Industry Report (1976)</a></li>
+                <li><a href="https://www.pinwiki.com/wiki/index.php/Williams_System_3_-_7" target="_blank">Williams System 3–7</a></li>
+                <li><a href="https://github.com/lkoziarz/pinball/blob/main/wms_software_history.md" target="_blank">Williams Software History</a></li>
+                <li><a href="https://www.pinwiki.com/wiki/index.php/Williams_WPC" target="_blank">Williams Pinball Controller</a></li>
+                <li><a href="https://www.wired.com/2000/02/pinball/" target="_blank">Game Over — WIRED</a></li>
+                <li><a href="https://repository.gatech.edu/server/api/core/bitstreams/e2e898e5-197c-4f4c-93b2-093985f8dd6a/content" target="_blank">Georgia Tech — Arcade Game History</a></li>
+                <li><a href="https://sternpinball.com/game/dungeons-dragons/" target="_blank">Dungeons & Dragons: The Tyrant's Eye</a></li>
+                <li><a href="https://pinwiki.com/wiki/index.php/Pinball_2000_Repair" target="_blank">Pinball 2000 Repair</a></li>
+                <li><a href="https://www.pinball2000.de/techinfo.htm" target="_blank">Pinball 2000 Technical Information</a></li>
+                <li><a href="https://arcarc.xmission.com/Pinball/PDF%20Pinball%20Manuals%20and%20Schematics/Revenge%20from%20Mars%20Operations%20Manual.pdf" target="_blank">Revenge from Mars Operations Manual</a></li>
+                <li><a href="https://sternpinball.com/wp-content/uploads/2024/02/Jaws_LE_Pre_web.pdf#page=9" target="_blank">Stern Jaws Technical Manual</a></li>
+                <li><a href="https://missionpinball.org/latest/hardware/spike/" target="_blank">Stern SPIKE Architecture</a></li>
+                <li><a href="https://www.sternpinball.com/2021/08/26/stern-pinball-launches-insider-connected-platform/" target="_blank">Stern Pinball Launches Insider Connected Platform</a></li>
+                <li><a href="https://gamesbeat.com/how-stern-pinball-is-connecting-pinball-machines-for-the-future/" target="_blank">How Stern Pinball Is Connecting Pinball Machines for the Future</a></li>
+            </ul>
+        `;
+
+        function showSources() {
+            document.getElementById("sourcesContent").innerHTML = sources;
+            document.getElementById("sourcesPopup").showModal();
+        }
+
+        function closeSources() {
+            document.getElementById("sourcesPopup").close();
+        }
+
+        const events = [
+            {
+                year: 1871,
+                title: "The Mechanical Era",
+                description: "Pinball, originally, had its roots in bagatelle, which was a French tabletop game\
+                 quite like pool. The mechanical stage of pinball began, however, sometime in the 1750s, when \
+                 the first spring launcher was used to get the ball into the playfield. It was first introduced in\
+                 a bagatelle variation called Billiard japonais with a plunger on a spring. Later, it was patented in 1871 by Redgrave. It is still used now.",
+                image: "images/billiard_japonais.jpg",
+            },
+            {
+                year: 1933,
+                title: "It's Alive!!!",
+                description: "'Contact', a game by Harry Williams, is widely considered the first\
+                 electromechanical pinball game. It used two coils: one to launch the ball from a \
+                 hole in the playfield, and one to ring a bell (a mechanism that was used for decades!)",
+                image: "images/contact.webp",
+            },
+            {
+                year: "Late 1930s",
+                title: "Computah, Make Me a Sandwich",
+                description: "Early experiments on relays began in the late 1930s. By closing a circuit, they could trigger\
+                an electromagnet to give power to any number of other circuits. They were adopted surprisingly fast by the\
+                pinball community, with an article in Billboard describing relays as \"the basis for most of the games today\" in 1942.",
+                image: "images/early_relay.webp",
+            },
+            {
+                year: 1944,
+                title: "A Hero Is Born",
+                description: "Harry Williams, the creator of Contact, founds Williams Manufacturing, the most influential company in pinball history.",
+                image: "images/williams_pinball.jpg",
+            },
+            {
+                year: 1947,
+                title: "Flip-Flop",
+                description: "Gottlieb, another pinball manufacturer, creates Humpty Dumpty, \
+                the first game with player-controlled flippers. Later, Triple Action from Genco\
+                 was the first game with two flippers. While Humpty Dumpty didn't have powerful enough\
+                 flippers to use that few, Genco used DC power in their machine which let the flippers\
+                 reach the back of the playfield. Finally, Gottlieb's Just 21, released in 1950, is the\
+                 first game to have the two-flipper layout we all know today.",
+                image: "images/humpty_dumpty.jpg",
+            },
+            {
+                year: "1950s-1960s",
+                title: "Reasoning Without a Brain",
+                description: "While today's computers integrate microprocessors, older computers used  relays---switches controlled by electricity.\
+                With relays, one could implement logic gates and store information, which is how older pinball machines were controlled. They could do math, but every\
+                step had to be hard-coded and each computation physically moved components, which is not quite sustainable long-term. For now, though, they were dominant.",
+                image: "images/relay.jpg",
+            },
+            {
+                year: 1973,
+                title: "Microprocessors",
+                description: "Again, the pinball industry proved itself quick to adapt. Microprocessors, tiny chips\
+                with the capabilities of a CPU, were first invented in 1971 with the Intel 4004. They greatly\
+                reduced costs. Bally, another pinball manufacturer\
+                began research on them as early as 1973. Atari joined in by converting other company's games to\
+                run on a microprocessor, and eventually it worked!",
+                image: "images/intel_4004.jpg",
+            },
+            {
+                year: 1975,
+                title: "BREAKING: Pinball Industry Finds Itself in a Solid State",
+                description: "Mirco Games releases The Spirit of '76, the first commerical solid-state pinball game.\
+                 A couple others, including Rock On and Dyn O'Mite are released around the same time, also solid-state.\
+                 A solid-state pinball game is one that operates on a solid state; it doesn't have moving parts,\
+                 it just relies on processors and computing technology. Again, pinball found itself aligned with actual\
+                 computation timelines: solid-state drives (as opposed to disk drives) grew established in the late 1970s.",
+                image: "images/spirit_of_76.jpg",
+            },
+            {
+                year: 1977,
+                title: "Foreground and Background",
+                description: "Williams had an interesting approach to programming pinball machines. They split the data into\
+                two parts: foreground and background. The background was boilerplate code for every machine, produced on masked ROM chips\
+                perfect for cheap and easy manufacturing. The foreground was more specific code to each game, controlling specific scoring logic\
+                and so on. This was made on programmable ROM chips, so that Williams could decide what to put into the chips upon receiving them.",
+                image: "images/example.jpg",
+            },
+            {
+                year: 1979,
+                title: "Big Mouth",
+                description: "Williams releases Gorgar, a game with synthesized speech (albeit a vocabulary of only 7 words). It was around the same time that other\
+                everyday objects were also gaining the ability to speak, like Texas Instruments' Speak and Spell.",
+                image: "images/gorgar_speaks.jpg",
+            },
+            {
+                year: 1980,
+                title: "A New Way of Operating",
+                description: "An operating system is software that controls the hardware and acts as a middleman between the computer and the user.\
+                They were first introduced in the 50s and became more and more popular. For once, pinball found itself behind in their Keeping Up With the Computers,\
+                as the first big pinball machine operating system, PERC, was introduced in 1980. It was capable of concurrent processes, which was a big\
+                deal because it meant that the inevitable whirlwind of interactions going on in the playfield could be processed properly. They also made a language for it,\
+                PINBOL, which let them minimize the ROM footprint (a big deal, back when memory was so expensive and so sparse).",
+                image: "images/assembly.png",
+            },
+            {
+                year: "1980s",
+                title: "Code Is Law",
+                description: "Because of the advent of microprocessors, the world was undergoing a great digitalization.\
+                Home & office computers were becoming the norm, and games were easier to access than ever. Arcade games\
+                were also taking off MASSIVELY. Pong came out in 1972, then Space Invaders in '78, Pac-Man in '80\
+                and Donkey Kong in '81 meant that arcades were suddenly a lot more than pinball machines. That meant\
+                pinball developers had to put in overtime to make their games the best, brightest, flashiest things out there.",
+                image: "images/arcade.webp",
+            },
+            {
+                year: 1982,
+                title: "Fusion",
+                description: "To meet video games head-on, Gottlieb took an \"If you can't beat 'em, join 'em\" approach. Their game, Caveman, was the first to implement a playable\
+                video game into the pinball machine. This has become much more standard nowadays, even in quite recent games like Stern's 2025 Dungeons & Dragons: The Tyrant’s Eye.",
+                image: "images/caveman.jpg",
+            },
+            {
+                year: 1990,
+                title: "APPLE (not that one)",
+                description: "As computational technology got better and better, Williams wanted more than PERC, so they developed\
+                a new operating system APPLE, and a new controller: the Williams Pinball Controller. THey had a feature called bank switching that let them use more than the 64 KB memory limit that previous processors had imposed, and suddenly they\
+                had adequate space to work with! The small sizes had been rapidly becoming stifling with the increased complexity of new games to match arcade machines.\
+                APPLE also improved debugging and supported dot-matrix displays, which soon became standard in many pinball games.",
+                image: "images/wpc.jpg",
+            },
+            {
+                year: 1991,
+                title: "Gettin' All Dotty",
+                description: "In order to catch up with the arcade machines, pinball had to either innovate or adopt the same things the\
+                arcade machines did. They chose the latter.\nData East's Checkpoint was the first pinball game to introduce the dot-matrix display.\
+                It used large dots as pixels, and was able to form low-resolution images and bring graphics to pinball.",
+                image: "images/dot_matrix_display.jpg",
+            },
+            {
+                year: 1999,
+                title: "Pinball 2000",
+                description: "Pinball 2000 was Williams' final grand attempt at drawing in a new audience. It was a hardware and software platform\
+                that used finally modern personal computer hardware with up to 64 MB of ROM capacity, C/C++, a whole graphics library, and networking.\
+                It also used a famous illusion called Pepper's Ghost to project the screen onto the playfield, which was not only exciting, but actually\
+                quite helpful for players as it put everything in the same range of vision. Only two machines were made with Pinball 2000: Star Wars Episode 1\
+                and Revenge from Mars. Williams shut down its pinball branch that same year due to massive drops in demand.",
+                image: "images/pinball_2000.jpeg",
+            },
+            {
+                year: "Now",
+                title: "",
+                description: "Stern, a company started by the son of Sam Sterm, a former business partner of Harry Williams, is now the dominant pinball manufacturer. They continue to make\
+                games to this day. Nowadays, they use modern technology---Linux machines connected to several smaller processors, utilizing full-color LCDs\
+                networking with a leaderboard system, and updates delivered via internet. They are modern machines in every sense of the word.",
+                image: "images/modern_pinball.jpg",
+            },
+        ];
+        
+
+        function showEvent(index) {
+            const event = events[index];
+
+            document.getElementById("eventTitle").textContent =
+                event.year + ": " + event.title;
+
+            document.getElementById("eventDescription").textContent =
+                event.description;
+
+            document.getElementById("eventImage").src = event.image;
+
+            document.getElementById("eventPopup").showModal();
+        }
+        
+        function closeEvent() {
+            document.getElementById("eventPopup").close();
+        }
+        function createNodes() {
+            const timeline = document.querySelector(".timeline");
+            timeline.innerHTML = "";
+
+            events.forEach((event, index) => {
+                const node = document.createElement("button");
+                node.className = "node";
+                node.onclick = () => showEvent(index);
+
+                const label = document.createElement("span");
+                label.textContent = event.year;
+
+                node.appendChild(label);
+                timeline.appendChild(node);
+            });
+            const spacing = 200;
+            
+            timeline.style.width = Math.max(window.innerWidth - 100, (events.length - 1) * spacing) + "px";
+        }
+
+        document.addEventListener("DOMContentLoaded", createNodes);
+    </script>
+</body>
